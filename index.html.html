@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성분 표시 검증 시스템</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f8f8f6;
+    --surface: #ffffff;
+    --surface-2: #f2f2f0;
+    --border: #e4e4e0;
+    --border-strong: #c8c8c2;
+    --text: #1a1a18;
+    --text-2: #5a5a56;
+    --text-3: #9a9a94;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --accent-border: #bfdbfe;
+    --accent-text: #1d4ed8;
+    --success: #16a34a;
+    --success-bg: #f0fdf4;
+    --success-border: #bbf7d0;
+    --success-text: #15803d;
+    --warn: #d97706;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --warn-text: #b45309;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
+    --danger-text: #b91c1c;
+    --radius: 10px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111110;
+      --surface: #1c1c1a;
+      --surface-2: #242422;
+      --border: #2e2e2c;
+      --border-strong: #444442;
+      --text: #f0f0ec;
+      --text-2: #a0a09a;
+      --text-3: #606060;
+      --accent: #3b82f6;
+      --accent-bg: #1e3a5f;
+      --accent-border: #2563eb;
+      --accent-text: #93c5fd;
+      --success-bg: #14301e;
+      --success-border: #166534;
+      --success-text: #86efac;
+      --warn-bg: #2d2100;
+      --warn-border: #854d0e;
+      --warn-text: #fcd34d;
+      --danger-bg: #2d0f0f;
+      --danger-border: #991b1b;
+      --danger-text: #fca5a5;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-icon { font-size: 22px; }
+  .header-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text-3); margin-left: auto; }
+
+  .container { max-width: 780px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  /* API KEY SECTION */
+  .api-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .api-label { font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .api-input-wrap { flex: 1; min-width: 200px; display: flex; gap: 8px; align-items: center; }
+  .api-input {
+    flex: 1;
+    height: 36px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-family: monospace;
+    background: var(--surface-2);
+    color: var(--text);
+    outline: none;
+  }
+  .api-input:focus { border-color: var(--accent); }
+  .api-status { font-size: 12px; white-space: nowrap; }
+  .api-status.ok { color: var(--success-text); }
+  .api-status.none { color: var(--text-3); }
+  .api-help { font-size: 11px; color: var(--text-3); width: 100%; margin-top: -4px; }
+  .api-help a { color: var(--accent-text); text-decoration: none; }
+  .api-help a:hover { text-decoration: underline; }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* UPLOAD GRID */
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .upload-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  .upload-box {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 12px;
+    padding: 18px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    min-height: 130px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    position: relative;
+    background: var(--surface);
+    text-align: center;
+  }
+  .upload-box:hover { border-color: var(--accent); background: var(--accent-bg); }
+  .upload-box.has-file { border-style: solid; border-color: var(--accent); background: var(--accent-bg); }
+  .upload-box.ref { border-color: var(--success-border); }
+  .upload-box.ref:hover { border-color: var(--success); background: var(--success-bg); }
+  .upload-box.ref.has-file { border-color: var(--success); background: var(--success-bg); }
+  .upload-box input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 26px; }
+  .upload-tag { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+  .upload-box.ref .upload-tag { color: var(--success-text); }
+  .upload-hint { font-size: 11px; color: var(--text-3); }
+  .preview-img { max-height: 65px; max-width: 100%; border-radius: 6px; object-fit: contain; }
+  .remove-btn {
+    position: absolute; top: 7px; right: 7px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--border-strong); border: none; cursor: pointer;
+    font-size: 12px; color: var(--text-2);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2; transition: all 0.1s;
+  }
+  .remove-btn:hover { background: var(--danger); color: white; }
+
+  /* REF TEXT TOGGLE */
+  .ref-toggle { font-size: 12px; color: var(--accent-text); cursor: pointer; margin-bottom: 10px; display: inline-flex; align-items: center; gap: 4px; text-decoration: underline; text-underline-offset: 2px; }
+  textarea {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+    line-height: 1.6;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--text-3); }
+
+  /* CHECKS */
+  .check-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .chip {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px; padding: 5px 11px;
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    cursor: pointer; user-select: none;
+    color: var(--text-2); transition: all 0.1s;
+  }
+  .chip.on { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent-text); }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  /* RUN BTN */
+  .run-btn {
+    width: 100%; padding: 13px;
+    border-radius: 10px; border: none;
+    background: var(--accent); color: #fff;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .run-btn:hover { opacity: 0.88; }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* RESULTS */
+  .results { margin-top: 24px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+  .sum-num { font-size: 24px; font-weight: 600; }
+  .sum-lbl { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+  .c-err { color: var(--danger); }
+  .c-warn { color: var(--warn); }
+  .c-ok { color: var(--success); }
+
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+  .result-hd { padding: 10px 16px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .result-hd.ok { background: var(--success-bg); color: var(--success-text); border-bottom: 1px solid var(--success-border); }
+  .result-hd.warn { background: var(--warn-bg); color: var(--warn-text); border-bottom: 1px solid var(--warn-border); }
+  .result-hd.err { background: var(--danger-bg); color: var(--danger-text); border-bottom: 1px solid var(--danger-border); }
+  .result-hd.info { background: var(--accent-bg); color: var(--accent-text); border-bottom: 1px solid var(--accent-border); }
+  .result-bd { padding: 12px 16px; font-size: 13px; line-height: 1.75; color: var(--text); }
+
+  .dots { display: inline-flex; gap: 4px; }
+  .dots span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: bounce 1.1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .18s; }
+  .dots span:nth-child(3) { animation-delay: .36s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+
+  @media (max-width: 560px) {
+    .upload-grid, .upload-grid.three { grid-template-columns: 1fr 1fr; }
+    .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    .header-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-icon">🛡️</span>
+  <span class="header-title">성분 표시 검증 시스템</span>
+  <span class="header-sub">Powered by Claude AI</span>
+</div>
+
+<div class="container">
+
+  <!-- API KEY -->
+  <div class="api-section">
+    <span class="api-label">🔑 Anthropic API 키</span>
+    <div class="api-input-wrap">
+      <input type="password" class="api-input" id="api-key" placeholder="sk-ant-api03-..." oninput="checkKey()">
+      <span class="api-status none" id="api-status">미입력</span>
+    </div>
+    <span class="api-help">
+      API 키는 브라우저에만 저장되며 외부로 전송되지 않습니다. &nbsp;
+      <a href="https://console.anthropic.com/settings/keys" target="_blank">키 발급 →</a>
+    </span>
+  </div>
+
+  <!-- LABEL IMAGES -->
+  <div class="section-title">📋 제품 라벨</div>
+  <div class="upload-grid" id="label-grid">
+    <div class="upload-box" id="front-box">
+      <input type="file" accept="image/*,application/pdf" id="front-file" onchange="handleFile('front',this)">
+      <span class="upload-icon">📄</span>
+      <span class="upload-tag">전면 라벨</span>
+      <span class="upload-hint" id="front-hint">이미지 업로드</span>
+    </div>
+    <div class="upload-box" id="back-box">
+      <input type="file" accept="image/*,application/pdf" id="back-file" onchange="handleFile('back',this)">
+      <span class="upload-icon">📋</span>
+      <span class="upload-tag">후면 라벨</span>
+      <span class="upload-hint" id="back-hint">이미지 업로드</span>
+    </div>
+  </div>
+
+  <!-- REF IMAGE -->
+  <div class="section-title">🔬 공인기관 성분분석 결과</div>
+  <div class="upload-grid" style="grid-template-columns:1fr; margin-bottom:8px">
+    <div class="upload-box ref" id="ref-box">
+      <input type="file" accept="image/*,application/pdf" id="ref-file" onchange="handleFile('ref',this)">
+      <span class="upload-icon">📃</span>
+      <span class="upload-tag" style="color:var(--success-text)">성적서 이미지 / PDF</span>
+      <span class="upload-hint" id="ref-hint">공인기관 발급 성적서 업로드</span>
+    </div>
+  </div>
+  <span class="ref-toggle" id="ref-toggle" onclick="toggleText()">✏️ 텍스트로 직접 입력하기</span>
+  <div id="ref-text-wrap" style="display:none; margin-bottom:20px">
+    <textarea id="ref-text" placeholder="예: 나트륨 450mg, 탄수화물 32g, 단백질 8g, 지방 12g, 포화지방 4g&#10;원재료: 밀가루(국내산), 식물성유지, 설탕, 식염&#10;알레르기: 밀, 대두 함유"></textarea>
+  </div>
+
+  <hr class="divider">
+
+  <!-- CHECK ITEMS -->
+  <div class="section-title" style="margin-bottom:8px">✅ 검증 항목</div>
+  <div class="check-chips">
+    <span class="chip on" data-key="ingredient_name">성분명 오탈자/누락</span>
+    <span class="chip on" data-key="amount">함량 수치 오류</span>
+    <span class="chip on" data-key="order">표시 순서</span>
+    <span class="chip on" data-key="allergy">알레르기 표시</span>
+    <span class="chip on" data-key="legal">법적 필수 문구</span>
+    <span class="chip on" data-key="cross">전·후면 불일치</span>
+  </div>
+
+  <button class="run-btn" id="run-btn" onclick="run()">🔍 검증 시작</button>
+
+  <div class="results" id="results" style="display:none"></div>
+</div>
+
+<script>
+const state = { files: {}, data: {}, textMode: false };
+
+function checkKey() {
+  const key = document.getElementById('api-key').value.trim();
+  const el = document.getElementById('api-status');
+  if (key.startsWith('sk-ant-')) { el.textContent = '✅ 입력됨'; el.className = 'api-status ok'; }
+  else if (key.length > 0) { el.textContent = '⚠ 형식 확인'; el.className = 'api-status'; el.style.color = 'var(--warn)'; }
+  else { el.textContent = '미입력'; el.className = 'api-status none'; }
+}
+
+function toggleText() {
+  state.textMode = !state.textMode;
+  const refRow = document.querySelector('.upload-grid:nth-of-type(2)');
+  const wrap = document.getElementById('ref-text-wrap');
+  const toggle = document.getElementById('ref-toggle');
+  if (state.textMode) {
+    refRow.style.display = 'none';
+    wrap.style.display = 'block';
+    toggle.textContent = '📎 이미지로 업로드하기';
+  } else {
+    refRow.style.display = 'grid';
+    wrap.style.display = 'none';
+    toggle.textContent = '✏️ 텍스트로 직접 입력하기';
+  }
+}
+
+function handleFile(side, input) {
+  const file = input.files[0];
+  if (!file) return;
+  state.files[side] = file;
+  const box = document.getElementById(side + '-box');
+  const hint = document.getElementById(side + '-hint');
+  box.classList.add('has-file');
+  hint.textContent = file.name.length > 18 ? file.name.slice(0,16) + '…' : file.name;
+
+  const old = box.querySelector('.remove-btn');
+  if (old) old.remove();
+  const rb = document.createElement('button');
+  rb.className = 'remove-btn';
+  rb.innerHTML = '✕';
+  rb.onclick = e => { e.stopPropagation(); e.preventDefault(); clearFile(side); };
+  box.appendChild(rb);
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    state.data[side] = e.target.result;
+    const prev = box.querySelector('.preview-img');
+    if (prev) prev.remove();
+    if (file.type.startsWith('image/')) {
+      const icon = box.querySelector('.upload-icon');
+      if (icon) icon.style.display = 'none';
+      const img = document.createElement('img');
+      img.src = e.target.result;
+      img.className = 'preview-img';
+      box.insertBefore(img, box.querySelector('.upload-tag'));
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearFile(side) {
+  state.files[side] = null;
+  state.data[side] = null;
+  const box = document.getElementById(side + '-box');
+  box.classList.remove('has-file');
+  const hints = { front: '이미지 업로드', back: '이미지 업로드', ref: '공인기관 발급 성적서 업로드' };
+  document.getElementById(side + '-hint').textContent = hints[side];
+  const img = box.querySelector('.preview-img');
+  if (img) img.remove();
+  const icon = box.querySelector('.upload-icon');
+  if (icon) icon.style.display = '';
+  const rb = box.querySelector('.remove-btn');
+  if (rb) rb.remove();
+  const inp = box.querySelector('input[type=file]');
+  if (inp) inp.value = '';
+}
+
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => c.classList.toggle('on')));
+
+function getChecks() {
+  const labels = {
+    ingredient_name: '성분명 오탈자/누락', amount: '함량 수치 오류',
+    order: '표시 순서 (함량 많은 순)', allergy: '알레르기 표시 누락',
+    legal: '법적 필수 문구 누락', cross: '전면·후면 불일치'
+  };
+  return [...document.querySelectorAll('.chip.on')].map(c => ({ key: c.dataset.key, label: labels[c.dataset.key] }));
+}
+
+async function run() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) { alert('Anthropic API 키를 입력해주세요.'); return; }
+  if (!apiKey.startsWith('sk-ant-')) { if (!confirm('API 키 형식이 올바르지 않습니다. 계속할까요?')) return; }
+
+  const hasFront = !!state.data.front;
+  const hasBack = !!state.data.back;
+  const hasRefImg = !!state.data.ref && !state.textMode;
+  const refText = document.getElementById('ref-text').value.trim();
+  const hasRefText = state.textMode && refText.length > 0;
+
+  if (!hasFront && !hasBack) { alert('전면 또는 후면 라벨 이미지를 업로드해주세요.'); return; }
+  if (!hasRefImg && !hasRefText) { alert('공인기관 성분분석 결과를 업로드하거나 입력해주세요.'); return; }
+
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>&nbsp; AI 분석 중...';
+
+  const results = document.getElementById('results');
+  results.style.display = 'block';
+  results.innerHTML = `<div class="result-card"><div class="result-hd info"><span class="spin">⏳</span> 이미지를 읽고 검증 중입니다. 잠시만 기다려주세요...</div></div>`;
+
+  const checks = getChecks();
+  const checksText = checks.map(c => `- ${c.label}`).join('\n');
+
+  let content = [];
+  if (hasFront) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: state.files.front.type || 'image/jpeg', data: state.data.front.split(',')[1] } });
+    content.push({ type: 'text', text: '[위 이미지: 제품 전면 라벨]' });
+  }
+  if (hasBack) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: state.files.back.type || 'image/jpeg', data: state.data.back.split(',')[1] } });
+    content.push({ type: 'text', text: '[위 이미지: 제품 후면 라벨]' });
+  }
+  if (hasRefImg) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: state.files.ref.type || 'image/jpeg', data: state.data.ref.split(',')[1] } });
+    content.push({ type: 'text', text: '[위 이미지: 공인기관 성분분석 성적서 — 이 문서의 수치와 성분명이 검증 기준(정답 데이터)입니다]' });
+  }
+
+  const refSource = hasRefText
+    ? `공인기관 성분분석 결과 (직접 입력):\n${refText}`
+    : '공인기관 성분분석 결과: 첨부된 성적서 이미지를 기준 데이터로 사용하세요.';
+
+  content.push({ type: 'text', text: `당신은 식품 라벨 성분 표시 검증 전문가입니다. 한국 식품위생법 및 식품 등의 표시·광고에 관한 법률 기준으로 검증하세요.
+
+${refSource}
+
+검증 항목:
+${checksText}
+${hasFront && hasBack ? '- 전면 라벨과 후면 라벨 간 성분 정보 불일치도 반드시 확인하세요.' : ''}
+
+JSON만 반환하세요. 다른 텍스트, 마크다운 없이:
+{
+  "summary": { "total_issues": 숫자, "errors": 숫자, "warnings": 숫자, "passed": 숫자 },
+  "front_extracted": "전면 라벨 추출 텍스트 요약 (없으면 null)",
+  "back_extracted": "후면 라벨 추출 텍스트 요약 (없으면 null)",
+  "ref_extracted": "성적서 추출 기준 데이터 요약 (이미지 업로드 시, 없으면 null)",
+  "checks": [
+    { "key": "키", "label": "항목명", "status": "ok|warn|error", "detail": "상세 설명" }
+  ],
+  "cross_check": { "status": "ok|warn|error", "issues": ["불일치 항목"] },
+  "overall": "ok|warn|error",
+  "recommendation": "종합 권고사항"
+}` });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, messages: [{ role: 'user', content }] })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `API 오류 (${res.status})`);
+    }
+
+    const json = await res.json();
+    const raw = (json.content || []).map(c => c.text || '').join('');
+    let result;
+    try {
+      result = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    } catch(e) {
+      results.innerHTML = `<div class="result-card"><div class="result-hd err">❌ 응답 파싱 오류</div><div class="result-bd"><pre style="font-size:12px;white-space:pre-wrap">${raw}</pre></div></div>`;
+      btn.disabled = false; btn.innerHTML = '🔍 재검증'; return;
+    }
+    renderResults(result, hasFront, hasBack, hasRefImg);
+  } catch(e) {
+    results.innerHTML = `<div class="result-card"><div class="result-hd err">❌ 오류 발생</div><div class="result-bd">${e.message}</div></div>`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '🔍 재검증';
+}
+
+function icon(s) {
+  return s === 'ok' ? '✅' : s === 'warn' ? '⚠️' : '❌';
+}
+
+function renderResults(r, hasFront, hasBack, hasRefImg) {
+  const el = document.getElementById('results');
+  const s = r.summary || {};
+  const oc = r.overall === 'ok' ? 'ok' : r.overall === 'warn' ? 'warn' : 'err';
+  const ol = r.overall === 'ok' ? '검증 통과' : r.overall === 'warn' ? '주의 필요' : '오류 발견';
+
+  let html = `<div class="summary-grid">
+    <div class="sum-card"><div class="sum-num ${oc === 'ok' ? 'c-ok' : oc === 'warn' ? 'c-warn' : 'c-err'}">${s.total_issues ?? '?'}</div><div class="sum-lbl">총 이슈</div></div>
+    <div class="sum-card"><div class="sum-num c-err">${s.errors ?? 0}</div><div class="sum-lbl">오류</div></div>
+    <div class="sum-card"><div class="sum-num c-warn">${s.warnings ?? 0}</div><div class="sum-lbl">경고</div></div>
+    <div class="sum-card"><div class="sum-num c-ok">${s.passed ?? 0}</div><div class="sum-lbl">통과</div></div>
+  </div>`;
+
+  if (hasRefImg && r.ref_extracted) {
+    html += card('ok', '📃 성적서 추출 기준 데이터', r.ref_extracted);
+  }
+  if (hasFront && r.front_extracted) {
+    html += card('info', '📄 전면 라벨 추출 텍스트', r.front_extracted);
+  }
+  if (hasBack && r.back_extracted) {
+    html += card('info', '📋 후면 라벨 추출 텍스트', r.back_extracted);
+  }
+
+  (r.checks || []).forEach(c => {
+    const cls = c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'err';
+    html += card(cls, `${icon(c.status)} ${c.label}`, c.detail);
+  });
+
+  if (hasFront && hasBack && r.cross_check) {
+    const cls = r.cross_check.status === 'ok' ? 'ok' : r.cross_check.status === 'warn' ? 'warn' : 'err';
+    const body = r.cross_check.issues?.length
+      ? r.cross_check.issues.map(i => `• ${i}`).join('<br>')
+      : '전·후면 성분 정보 일치';
+    html += card(cls, `🔄 전·후면 교차 검증`, body);
+  }
+
+  if (r.recommendation) {
+    html += card(oc, `${icon(r.overall)} 종합 판정: ${ol}`, r.recommendation);
+  }
+
+  el.innerHTML = html;
+}
+
+function card(type, title, body) {
+  return `<div class="result-card"><div class="result-hd ${type}">${title}</div><div class="result-bd">${body}</div></div>`;
+}
+</script>
+</body>
+</html>
